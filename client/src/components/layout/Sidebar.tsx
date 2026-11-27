@@ -12,8 +12,11 @@ import {
   ChevronRight,
   ShieldCheck,
   Compass,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { useAuth } from '../../context/AuthContext';
 
 export type AppPage =
   | 'landing'
@@ -25,7 +28,11 @@ export type AppPage =
   | 'family'
   | 'community'
   | 'profile'
-  | 'settings';
+  | 'settings'
+  | 'login'
+  | 'register'
+  | 'forgot-password'
+  | 'reset-password';
 
 export interface SidebarProps {
   currentPage: AppPage;
@@ -49,6 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   className,
 }) => {
+  const { user, isAuthenticated, logout } = useAuth();
   const mainNavItems: NavItem[] = [
     {
       id: 'dashboard',
@@ -237,19 +245,64 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Clean Air Collective Badge Card */}
+        {/* Account / Session State Card */}
         <div className="p-4 border-t border-charcoal-100 bg-canvas/60">
-          <div className="p-3.5 rounded-2xl bg-white border border-charcoal-100 shadow-subtle">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span className="text-xs font-bold text-charcoal-900">
-                Grounded Protection
-              </span>
+          {isAuthenticated && user ? (
+            <div className="p-3 rounded-2xl bg-white border border-charcoal-100 shadow-subtle space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-forest-800 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-charcoal-900 truncate">{user.name}</p>
+                  <p className="text-[10px] text-charcoal-500 truncate">{user.email}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-charcoal-100/80">
+                <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
+                  {user.ecoScore ? `${user.ecoScore} pts` : 'Verified'}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    onNavigate('landing');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-charcoal-500 hover:text-red-600 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
             </div>
-            <p className="mt-1 text-[11px] text-charcoal-500 leading-snug">
-              Open-Meteo live atmospheric telemetry verified with Google Gemini.
-            </p>
-          </div>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-white border border-charcoal-100 shadow-subtle space-y-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span className="text-xs font-bold text-charcoal-900">Guest Explorer</span>
+              </div>
+              <p className="text-[11px] text-charcoal-500 leading-snug">
+                Sign in to sync household routines, family chores, and certified impact.
+              </p>
+              <div className="pt-1 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleItemClick('login')}
+                  className="flex-1 py-1.5 px-2 rounded-xl bg-forest-800 text-white text-xs font-semibold hover:bg-forest-900 transition-colors flex items-center justify-center gap-1.5 shadow-subtle"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign In</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleItemClick('register')}
+                  className="py-1.5 px-2.5 rounded-xl border border-charcoal-200 text-charcoal-700 text-xs font-semibold hover:bg-canvas transition-colors"
+                >
+                  Join
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </aside>
     </>

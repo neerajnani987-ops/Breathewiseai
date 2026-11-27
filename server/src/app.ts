@@ -8,6 +8,7 @@ import routineRoutes from './routes/routine.routes.js';
 import indoorAirRoutes from './routes/indoorAir.routes.js';
 import impactRoutes from './routes/impact.routes.js';
 import familyCommunityRoutes from './routes/familyCommunity.routes.js';
+import authRoutes from './routes/auth.routes.js';
 import { globalApiRateLimiter } from './middleware/rateLimiter.js';
 import { globalCache } from './utils/cache.js';
 
@@ -198,6 +199,7 @@ app.use('/api/v1/routines', routineRoutes);
 app.use('/api/v1/indoor-air', indoorAirRoutes);
 app.use('/api/v1/impact', impactRoutes);
 app.use('/api/v1/family-community', familyCommunityRoutes);
+app.use('/api/v1/auth', authRoutes);
 
 // =========================================================================
 // 10. 404 NOT FOUND HANDLER

@@ -19,6 +19,8 @@ import { ToastContainer } from './components/common/ToastContainer';
 import { useAirQuality } from './hooks/useAirQuality';
 
 import { PageSkeleton } from './components/common/PageSkeleton';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { VerifyEmailBanner } from './components/common/VerifyEmailBanner';
 
 // Code-split dynamic page imports for optimal initial page loading & performance
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -31,15 +33,38 @@ const FamilyHubPage = React.lazy(() => import('./pages/FamilyHubPage').then((m) 
 const CommunityPage = React.lazy(() => import('./pages/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 const ProfilePage = React.lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const LoginPage = React.lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = React.lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = React.lazy(() => import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = React.lazy(() => import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
 import { RoutineTask, IndoorAuditResult, UserProfile } from './types';
 
 function AppContent() {
   const { addToast } = useToast();
+  const { isAuthenticated } = useAuth();
 
   // Navigation State
   const [currentPage, setCurrentPage] = useState<AppPage>('dashboard');
+  const [returnToPage, setReturnToPage] = useState<AppPage>('dashboard');
+  const [resetPasswordToken, setResetPasswordToken] = useState<string>('demo_reset_token_active');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+
+  // Protected route handling
+  const protectedPages: AppPage[] = ['profile', 'settings'];
+  const handleNavigate = (page: AppPage) => {
+    if (protectedPages.includes(page) && !isAuthenticated) {
+      setReturnToPage(page);
+      addToast({
+        type: 'info',
+        title: 'Account Required',
+        message: 'Please sign in or create an account to access this page.',
+      });
+      setCurrentPage('login');
+      return;
+    }
+    setCurrentPage(page);
+  };
 
   // Live Atmospheric Data Hook (Connected to Open-Meteo Backend Service)
   const {
@@ -219,13 +244,14 @@ function AppContent() {
       {/* Responsive Sidebar Navigation */}
       <Sidebar
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={handleNavigate}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main App Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
+        <VerifyEmailBanner />
         <Navbar
           snapshot={snapshot}
           locationName={location.name}
@@ -235,6 +261,7 @@ function AppContent() {
           onOpenLocationSearch={() => setIsLocationModalOpen(true)}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onRequestGeolocation={requestGeolocation}
+          onNavigate={handleNavigate}
         />
 
         <main
@@ -245,7 +272,7 @@ function AppContent() {
           <React.Suspense fallback={<PageSkeleton />}>
             {currentPage === 'landing' && (
               <LandingPage
-                onNavigate={setCurrentPage}
+                onNavigate={handleNavigate}
                 currentAqi={snapshot?.indices.usAqi.value || 150}
               />
             )}
@@ -261,7 +288,7 @@ function AppContent() {
                 isLiveConnected={isLiveConnected}
                 routine={routine}
                 onToggleTask={handleToggleTask}
-                onNavigate={setCurrentPage}
+                onNavigate={handleNavigate}
                 onOpenAssistantWithPrompt={(prompt) => setAssistantPrompt(prompt)}
               />
             )}
@@ -318,6 +345,33 @@ function AppContent() {
             )}
 
             {currentPage === 'settings' && <SettingsPage />}
+
+            {currentPage === 'login' && (
+              <LoginPage
+                onNavigate={handleNavigate}
+                returnTo={returnToPage}
+              />
+            )}
+
+            {currentPage === 'register' && (
+              <RegisterPage
+                onNavigate={handleNavigate}
+              />
+            )}
+
+            {currentPage === 'forgot-password' && (
+              <ForgotPasswordPage
+                onNavigate={handleNavigate}
+                onSetResetToken={(token) => setResetPasswordToken(token)}
+              />
+            )}
+
+            {currentPage === 'reset-password' && (
+              <ResetPasswordPage
+                onNavigate={handleNavigate}
+                resetToken={resetPasswordToken}
+              />
+            )}
           </React.Suspense>
         </main>
 
@@ -327,7 +381,7 @@ function AppContent() {
       {/* Mobile Navigation Dock */}
       <MobileNav
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={handleNavigate}
       />
 
       {/* Location Search Dialog with Geocoding and GPS */}
@@ -357,7 +411,9 @@ function AppContent() {
 export default function App() {
   return (
     <ToastProvider>
-      <AppContent />
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
     </ToastProvider>
   );
 }

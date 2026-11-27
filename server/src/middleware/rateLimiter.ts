@@ -54,3 +54,22 @@ export const strictRateLimiter = rateLimit({
     },
   },
 });
+
+/**
+ * Authentication Rate Limiter
+ * Guards login and registration against automated credential stuffing and brute force.
+ */
+export const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => process.env.NODE_ENV === 'test' && req.headers['x-test-ratelimit'] !== 'true',
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+      message: 'Too many authentication attempts. Please try again after a few minutes.',
+    },
+  },
+});

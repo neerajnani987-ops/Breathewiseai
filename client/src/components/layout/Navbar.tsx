@@ -15,6 +15,8 @@ import {
 import { EnvironmentalSnapshot } from '../../types/environmental';
 import { AppNotification } from '../../types';
 import { Badge } from '../common/Badge';
+import { useAuth } from '../../context/AuthContext';
+import { AppPage } from './Sidebar';
 
 export interface NavbarProps {
   snapshot: EnvironmentalSnapshot | null;
@@ -25,6 +27,7 @@ export interface NavbarProps {
   onOpenLocationSearch: () => void;
   onOpenMobileSidebar: () => void;
   onRequestGeolocation: () => void;
+  onNavigate?: (page: AppPage) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -36,7 +39,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenLocationSearch,
   onOpenMobileSidebar,
   onRequestGeolocation,
+  onNavigate,
 }) => {
+  const { user, isAuthenticated } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -178,6 +183,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               </>
             )}
           </div>
+
+          {/* User Profile Avatar or Sign In Button */}
+          {isAuthenticated && user ? (
+            <button
+              onClick={() => onNavigate?.('profile')}
+              title={`Signed in as ${user.name} (${user.email})`}
+              className="flex items-center gap-2 p-1 pl-2 pr-3 rounded-2xl bg-white border border-charcoal-100 hover:border-forest-300 shadow-subtle transition-all focus:outline-none focus:ring-2 focus:ring-forest-600"
+            >
+              <div className="w-7 h-7 rounded-full bg-forest-800 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              </div>
+              <span className="text-xs font-semibold text-charcoal-800 hidden sm:inline max-w-[100px] truncate">
+                {user.name}
+              </span>
+            </button>
+          ) : (
+            <button
+              onClick={() => onNavigate?.('login')}
+              className="py-1.5 px-3 rounded-2xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-bold transition-all shadow-subtle focus:outline-none focus:ring-2 focus:ring-forest-600"
+            >
+              Sign In
+            </button>
+          )}
         </div>
       </div>
     </header>

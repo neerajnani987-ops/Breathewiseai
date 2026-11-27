@@ -3,9 +3,10 @@ import { AlertCircle, AlertTriangle, CheckCircle, Info, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 export interface AlertProps {
-  type?: 'info' | 'warning' | 'danger' | 'success';
+  type?: 'info' | 'warning' | 'danger' | 'error' | 'success';
   title?: string;
-  children: React.ReactNode;
+  message?: string;
+  children?: React.ReactNode;
   onDismiss?: () => void;
   className?: string;
 }
@@ -13,6 +14,7 @@ export interface AlertProps {
 export const Alert: React.FC<AlertProps> = ({
   type = 'info',
   title,
+  message,
   children,
   onDismiss,
   className,
@@ -36,7 +38,8 @@ export const Alert: React.FC<AlertProps> = ({
     },
   };
 
-  const current = styles[type];
+  const resolvedType = type === 'error' ? 'danger' : type;
+  const current = styles[resolvedType] || styles.info;
 
   return (
     <div
@@ -50,7 +53,7 @@ export const Alert: React.FC<AlertProps> = ({
       {current.icon}
       <div className="flex-1 text-sm">
         {title && <h4 className="font-semibold mb-0.5">{title}</h4>}
-        <div className="text-charcoal-700 leading-relaxed">{children}</div>
+        <div className="text-charcoal-700 leading-relaxed">{children || message}</div>
       </div>
       {onDismiss && (
         <button
