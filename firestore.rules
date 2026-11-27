@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // SECURITY VALIDATION & RBAC HELPER FUNCTIONS
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isHouseholdMember(householdId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    function isHouseholdAdminOrOwner(householdId) {
+      let memberPath = /databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid);
+      return isAuthenticated() && exists(memberPath) &&
+        (get(memberPath).data.role == 'owner' || get(memberPath).data.role == 'admin');
+    }
+
+    function isHouseholdOwner(householdId) {
+      let hhPath = /databases/$(database)/documents/households/$(householdId);
+      return isAuthenticated() && exists(hhPath) && get(hhPath).data.ownerId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // 1. USER PREFERENCES, ROUTINES & INDOOR SETTINGS (STRICT DATA ISOLATION)
+    // =========================================================================
+
+    match /userPreferences/{userId} {
+      allow read, write: if isUser(userId);
+    }
+
+    match /dailyPlans/{planId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /savedRoutineActivities/{activityId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /routineProgress/{progressId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /indoorPreferences/{userId} {
+      allow read, write: if isUser(userId);
+    }
+
+    match /maintenanceReminders/{reminderId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // 2. ENVIRONMENTAL IMPACT ACTIONS & USER GOALS
+    // =========================================================================
+
+    match /sustainableActions/{actionId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidString(request.resource.data.category, 2, 40) &&
+        isValidNumber(request.resource.data.co2eAvoidedKg, 0, 10000);
+    }
+
+    match /sustainabilityGoals/{userId} {
+      allow read, write: if isUser(userId);
+    }
+
+    match /userAchievements/{userId} {
+      allow read: if isUser(userId);
+      allow write: if false; // System / Server calculated only
+    }
+
+    // =========================================================================
+    // 3. HOUSEHOLDS & FAMILY ECOSYSTEM (MULTI-TENANT RBAC)
+    // =========================================================================
+
+    match /households/{householdId} {
+      allow read: if isAuthenticated() && isHouseholdMember(householdId);
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        isValidString(request.resource.data.name, 2, 60) &&
+        isValidString(request.resource.data.cityName, 2, 60);
+      allow update: if isAuthenticated() && isHouseholdAdminOrOwner(householdId) &&
+        isValidString(request.resource.data.name, 2, 60);
+      allow delete: if isAuthenticated() && isHouseholdOwner(householdId);
+
+      // Subcollection: Household Members
+      match /members/{memberId} {
+        allow read: if isAuthenticated() && isHouseholdMember(householdId);
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated() && isHouseholdAdminOrOwner(householdId);
+        allow delete: if isAuthenticated() && (isHouseholdAdminOrOwner(householdId) || isUser(memberId));
+      }
+
+      // Subcollection: Household Shared Tasks
+      match /tasks/{taskId} {
+        allow read: if isAuthenticated() && isHouseholdMember(householdId);
+        allow create: if isAuthenticated() &&
+          isHouseholdMember(householdId) &&
+          isValidString(request.resource.data.title, 3, 100);
+        allow update: if isAuthenticated() && isHouseholdMember(householdId);
+        allow delete: if isAuthenticated() && isHouseholdMember(householdId);
+      }
+    }
+
+    // Household Invitations (Managed by Owners/Admins)
+    match /householdInvitations/{invitationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isHouseholdAdminOrOwner(request.resource.data.householdId) &&
+        isValidString(request.resource.data.code, 4, 32);
+      allow update, delete: if isAuthenticated() && isHouseholdAdminOrOwner(resource.data.householdId);
+    }
+
+    // =========================================================================
+    // 4. COMMUNITY CHALLENGES & PARTICIPANTS
+    // =========================================================================
+
+    match /communityChallenges/{challengeId} {
+      allow read: if true; // Public catalog for educational awareness
+      allow write: if false; // Admin managed only
+    }
+
+    match /challengeParticipants/{participantId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // 5. COMMUNITY POSTS & MODERATION
+    // =========================================================================
+
+    match /communityPosts/{postId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.authorId == request.auth.uid &&
+        isValidString(request.resource.data.title, 3, 120) &&
+        isValidString(request.resource.data.content, 10, 2000) &&
+        request.resource.data.category in ['tip', 'question', 'celebration', 'alert', 'commute'];
+      allow update: if isAuthenticated() && (
+        resource.data.authorId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likedByUserIds'])
+      );
+      allow delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+
+    // Community Reports (Write-only for members, read/update/delete forbidden to users)
+    match /communityReports/{reportId} {
+      allow create: if isAuthenticated() &&
+        request.resource.data.reporterUserId == request.auth.uid &&
+        isValidString(request.resource.data.reason, 2, 200);
+      allow read, update, delete: if false; // Isolated for moderation security
+    }
+
+    // =========================================================================
+    // 6. OPT-IN COMMUNITY LEADERBOARD
+    // =========================================================================
+
+    match /communityLeaderboard/{userId} {
+      allow read: if resource.data.isOptedIn == true || isUser(userId);
+      allow write: if isUser(userId);
+    }
+
+    // =========================================================================
+    // 7. DEFAULT-DENY RULE FOR ALL UNMATCHED PATHS
+    // =========================================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

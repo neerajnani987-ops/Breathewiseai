@@ -1,0 +1,19 @@
+{
+  "name": "breathewise-ai",
+  "version": "1.0.0",
+  "description": "BreatheWise AI – GenAI Urban Air Quality Assistant for Virtual Prompt Wars Challenge 6",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "test:client": "npm --prefix client test",
+    "test:server": "npm --prefix server test",
+    "build:client": "npm --prefix client run build",
+    "build:server": "npm --prefix server run build",
+    "start": "npm --prefix server start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  },
+  "author": "BreatheWise AI Engineering Team",
+  "license": "UNLICENSED"
+}
