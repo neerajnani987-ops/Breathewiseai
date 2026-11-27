@@ -1,8 +1,8 @@
 import pptxgen from 'pptxgenjs';
-import path from 'path';
 
 async function generatePitchDeck() {
-  const pres = new pptxgen();
+  const PptxConstructor = (pptxgen as any).default || pptxgen;
+  const pres = new PptxConstructor();
   pres.layout = 'LAYOUT_16x9';
   pres.title = 'BreatheWise AI - Pitch Deck';
   pres.author = 'BreatheWise AI Development Team';
@@ -20,7 +20,7 @@ async function generatePitchDeck() {
   const C_RED = 'EF4444';        // Danger / Severe Smog Red
 
   // Helper for slide header
-  const addHeader = (slide: pptxgen.Slide, category: string, title: string, subtitle: string) => {
+  const addHeader = (slide: any, category: string, title: string, subtitle: string) => {
     // Top category badge
     slide.addText(category.toUpperCase(), {
       x: 0.8,

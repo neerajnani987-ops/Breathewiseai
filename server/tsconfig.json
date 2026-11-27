@@ -11,5 +11,5 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src/**/*"],
-  "exclude": ["src/tests/**/*", "**/*.test.ts"]
+  "exclude": ["src/tests/**/*", "**/*.test.ts", "src/scripts/**/*"]
 }
