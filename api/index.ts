@@ -8,8 +8,12 @@ import app from '../server/src/app.js';
  */
 export default function handler(req: VercelRequest, res: VercelResponse) {
   // Normalize URL path if serverless router passes stripped path
-  if (req.url && !req.url.startsWith('/api') && req.url.startsWith('/v1')) {
-    req.url = `/api${req.url}`;
+  if (req.url) {
+    if (req.url.startsWith('/v1')) {
+      req.url = `/api${req.url}`;
+    } else if (!req.url.startsWith('/api')) {
+      req.url = `/api/v1${req.url.startsWith('/') ? req.url : '/' + req.url}`;
+    }
   }
   return (app as any)(req, res);
 }

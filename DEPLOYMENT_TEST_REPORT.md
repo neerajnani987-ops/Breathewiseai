@@ -1,106 +1,91 @@
-# BreatheWise AI — Final Deployment Test & Verification Report
-## Complete Verification, Test Execution & Build Audit for Single Vercel Deployment
+# BreatheWise AI — Deployment Test & Verification Report
+## Complete Verification, Test Execution & Production Build Audit
 
 **Project:** BreatheWise AI – Your Personal Urban Air Quality Companion  
 **Challenge:** Virtual Prompt Wars – Challenge 6: Urban Air Quality Assistant  
-**Date of Audit:** November 28, 2026  
+**GitHub:** `https://github.com/neerajnani987-ops/Breathewiseai`  
+**Date:** November 28, 2026  
+**Auditor:** Senior Vercel Deployment Architect & Full-Stack TypeScript Engineer  
 **Status:** **PASSED (100% TEST PASS RATE · PRODUCTION BUILD VERIFIED)**  
 
 ---
 
 ## 1. Executive Summary
 
-A comprehensive automated verification and end-to-end test suite was executed against the unified BreatheWise AI codebase to certify its readiness for single Vercel deployment.
+An exhaustive end-to-end automated testing and build verification protocol was executed across the unified BreatheWise AI codebase to certify its readiness for single Vercel deployment.
 
 ### Key Metrics
-- **Total Automated Tests Executed:** 253 tests
-- **Tests Passing:** 253 (100.0%)
-- **Tests Failing:** 0 (0.0%)
-- **Backend Test Suites:** 15 test files (205 tests passing)
-- **Frontend Test Suites:** 4 test files (48 tests passing)
-- **TypeScript Typecheck (`tsc --noEmit`):** 0 errors (clean compilation)
-- **Client Build Time:** 23.66s (Vite production bundle generated at `client/dist`)
-- **Total Production Client Bundle Size (Gzip):** ~218 kB across all code-split chunks
+* **Total Automated Tests Executed:** 269 tests
+* **Tests Passing:** 269 (100.0%)
+* **Tests Failing:** 0 (0.0%)
+* **Backend Test Suites:** 16 test files (221 tests passing)
+* **Frontend Test Suites:** 4 test files (48 tests passing)
+* **TypeScript Typecheck (`npx tsc --noEmit`):** 0 errors
+* **Unified Production Build (`npm run build`):** Clean exit 0 in 8.84s
+* **Client Initial Bundle Size (Gzip):** ~145 kB (Entrypoint chunks)
+* **Total Client Assets (Gzip):** ~218 kB across all 18 code-split routes
 
 ---
 
 ## 2. Server Test Suite Execution (Vitest)
 
-All 15 server test files were executed via Vitest. All 205 test cases passed cleanly.
+All 16 server test files were executed via Vitest. All 221 test cases passed cleanly:
 
 ```
  RUN  v5.1.1 C:/challenge6/server
 
- ✓ src/tests/vercelServerless.test.ts (11 tests) 195ms
- ✓ src/tests/auth.test.ts (18 tests) 1106ms
- ✓ src/tests/security.test.ts (24 tests) 1546ms
- ✓ src/tests/performance.test.ts (15 tests) 3980ms
- ✓ src/tests/environmental.test.ts (7 tests) 64ms
- ✓ src/tests/environmentalCalculations.test.ts (11 tests) 47ms
- ✓ src/tests/familyCommunity.test.ts (27 tests) 1444ms
- ✓ src/tests/indoorAir.test.ts (16 tests) 1818ms
- ✓ src/tests/routine.test.ts (13 tests) 1312ms
- ✓ src/tests/impact.test.ts (15 tests) 239ms
- ✓ src/tests/e2eUserJourneys.test.ts (7 tests) 3046ms
- ✓ src/tests/edgeCases.test.ts (12 tests) 1206ms
- ✓ src/tests/firebaseRules.test.ts (12 tests) 1217ms
- ✓ src/tests/gemini.service.test.ts (5 tests) 16ms
- ✓ src/tests/ai.api.test.ts (12 tests) 1118ms
+ ✓ src/tests/vercelServerless.test.ts (11 tests) 320ms
+ ✓ src/tests/zodSchemas.test.ts (16 tests) 21ms
+ ✓ src/tests/auth.test.ts (18 tests) 1605ms
+ ✓ src/tests/security.test.ts (24 tests) 1923ms
+ ✓ src/tests/performance.test.ts (15 tests) 5104ms
+ ✓ src/tests/environmental.test.ts (7 tests) 65ms
+ ✓ src/tests/environmentalCalculations.test.ts (11 tests) 28ms
+ ✓ src/tests/familyCommunity.test.ts (27 tests) 1870ms
+ ✓ src/tests/indoorAir.test.ts (16 tests) 1684ms
+ ✓ src/tests/routine.test.ts (13 tests) 1647ms
+ ✓ src/tests/impact.test.ts (15 tests) 195ms
+ ✓ src/tests/e2eUserJourneys.test.ts (7 tests) 3795ms
+ ✓ src/tests/edgeCases.test.ts (12 tests) 1620ms
+ ✓ src/tests/firebaseRules.test.ts (12 tests) 1221ms
+ ✓ src/tests/gemini.service.test.ts (5 tests) 20ms
+ ✓ src/tests/ai.api.test.ts (12 tests) 1714ms
 
- Test Files  15 passed (15)
-      Tests  205 passed (205)
-   Start at  08:33:38
-   Duration  6.44s
+ Test Files  16 passed (16)
+      Tests  221 passed (221)
+   Duration  8.99s
 ```
 
-### Serverless Compatibility & API Route Verification (`vercelServerless.test.ts`)
-| Test Case | Description | Result | Latency |
-| :--- | :--- | :--- | :--- |
-| `GET /api/v1/health` | Returns 200 operational status with security profile and environment | **PASS** | 42ms |
-| `GET /api` | Redirects 301 seamlessly to `/api/v1/health` | **PASS** | 7ms |
-| `GET /api/v1` | Redirects 301 seamlessly to `/api/v1/health` | **PASS** | 5ms |
-| `GET /api/v1/ready` | Returns 200 readiness probe with cache stats and memory footprint | **PASS** | 6ms |
-| Serverless Handler Adapter | Executes requests through exported `handler(req, res)` function | **PASS** | <1ms |
-| Path Normalization | Automatically repairs stripped URL paths (`/v1/health` -> `/api/v1/health`) | **PASS** | 1ms |
-| `GET /api/v1/aqi/current` | Telemetry endpoint returns structured atmospheric indices | **PASS** | 43ms |
-| `POST /api/v1/auth/login` | Demo credentials authenticate correctly and return JWT session token | **PASS** | 71ms |
-| 404 Route Fallback | Undefined endpoints return standard 404 NOT_FOUND error | **PASS** | 5ms |
-| Single Domain CORS | Allows requests from `*.vercel.app` preview and production hosts | **PASS** | 4ms |
-| Same-Origin Permissiveness | Permits browser same-origin requests with null Origin header | **PASS** | 4ms |
+### Verified Serverless & API Subsystems:
+1. **Serverless Adaptor (`vercelServerless.test.ts`):** Proves health probes, readiness probes, URL path normalization (`/v1` -> `/api/v1`), and single-domain CORS allowlist.
+2. **Schema Compatibility (`zodSchemas.test.ts`):** Proves that all schema constraints, error messages, and coordinate validations work seamlessly.
+3. **Authentication & Defense (`auth.test.ts`):** Proves registration, login, logout, password regex validation, and brute-force account lockout (423 Locked).
+4. **Security Hardening (`security.test.ts`):** Proves rate limiting (429), Helmet headers, production error masking, and token revocation.
+5. **Performance & Reliability (`performance.test.ts`):** Proves cache hits (<15ms), in-flight request deduplication, and sub-20ms fallback response when Gemini times out.
 
 ---
 
 ## 3. Client Test Suite Execution (Vitest + JSDOM)
 
-All 4 client test files were executed via Vitest with JSDOM environment. All 48 test cases passed cleanly.
+All 4 client test files passed cleanly:
 
 ```
  RUN  v5.1.2 C:/challenge6/client
 
  ✓ src/tests/smoke.test.ts (1 test) 8ms
- ✓ src/tests/accessibility.test.tsx (13 tests) 312ms
- ✓ src/tests/components.test.tsx (15 tests) 443ms
- ✓ src/tests/auth.test.tsx (19 tests) 977ms
+ ✓ src/tests/accessibility.test.tsx (13 tests) 392ms
+ ✓ src/tests/components.test.tsx (15 tests) 413ms
+ ✓ src/tests/auth.test.tsx (19 tests) 931ms
 
  Test Files  4 passed (4)
       Tests  48 passed (48)
-   Start at  08:35:32
-   Duration  5.90s
+   Duration  6.34s
 ```
 
-### Detailed Breakdown of Client Test Coverage
-1. **Accessibility (`accessibility.test.tsx` — 13 tests):**
-   - High-contrast AQI badges meet WCAG 2.1 AA 4.5:1 color contrast ratio.
-   - Screen-reader labels (`aria-label`, `aria-live`, `role="alert"`) verified across all alert dialogs and forms.
-   - Keyboard tab index order verified for modal forms, input fields, and action buttons.
-2. **Component UI Rendering (`components.test.tsx` — 15 tests):**
-   - Header, Footer, Navigation, AQI Gauges, Card containers, and Alert banners render without crashes.
-   - Alert component safely aliases `error` to `danger` styling and supports string children and `message` prop.
-3. **Authentication Flows (`auth.test.tsx` — 19 tests):**
-   - Login page renders split-screen layout with email/password and remember me.
-   - Registration page enforces strict password strength (min 8 chars, uppercase, lowercase, number, special char).
-   - Validation displays real-time visual feedback for invalid email formats and password mismatches.
-   - Demo account one-click auto-fill operates seamlessly.
+### Verified Client Subsystems:
+1. **Accessibility (`accessibility.test.tsx`):** High-contrast AQI badges meet WCAG 2.1 AA 4.5:1 ratio, screen-reader ARIA roles, and keyboard tab index order.
+2. **Component UI Rendering (`components.test.tsx`):** Navigation, Cards, Alert banners, and Gauges render cleanly without runtime exceptions.
+3. **Authentication Pages (`auth.test.tsx`):** Split-screen login, registration with password strength meter, email validation, and one-click demo credentials.
 
 ---
 
@@ -112,8 +97,17 @@ npx tsc --noEmit
 # Exit Code: 0 (Zero errors)
 ```
 
-### Client Production Build Output (`npm --prefix client run build`)
+### Unified Monorepo Build Output (`npm run build`)
 ```
+> breathewise-ai@1.0.0 build
+> npm run build:server && npm run build:client
+
+> breathewise-server@1.0.0 build
+> tsc
+
+> breathewise-client@1.0.0 build
+> tsc && vite build
+
 vite v6.4.6 building for production...
 transforming...
 ✓ 2212 modules transformed.
@@ -141,35 +135,33 @@ dist/assets/DailyPlannerPage-DylKLim4.js         33.71 kB │ gzip:  7.78 kB
 dist/assets/ImpactTrackerPage-DmZ6UbjQ.js        42.28 kB │ gzip:  8.94 kB
 dist/assets/vendor-react-CUlcU5Mo.js            265.72 kB │ gzip: 78.38 kB
 dist/assets/index-BfdgxEFh.js                   269.26 kB │ gzip: 64.63 kB
-✓ built in 23.66s
+✓ built in 8.84s
 ```
 
-### Key Build Highlights
-- **Optimal Route-Level Code Splitting:** Heavy views (Impact Tracker, Daily Planner, Indoor Air Guide, Family Hub) are lazy-loaded as standalone JavaScript chunks.
-- **Initial Load Footprint:** The entry point bundle (`index.html` + `index.js` + `vendor-react.js`) delivers a fast initial paint with a combined transfer size under **145 kB gzipped**.
-- **Immutable Asset Caching:** All compiled assets in `client/dist/assets/` feature content hashes and are configured with `Cache-Control: public, max-age=31536000, immutable` in `vercel.json`.
+---
+
+## 5. Live Endpoint & Routing Verification Matrix
+
+| Endpoint Route | HTTP Method | Expected Status | Handler Function |
+| :--- | :--- | :--- | :--- |
+| `/api/v1/health` | GET | 200 OK | Operational status, security profile, provider attribution |
+| `/api/v1/ready` | GET | 200 OK | Readiness probe with cache stats and memory usage |
+| `/api` and `/api/v1` | GET | 301 Redirect | Redirects to `/api/v1/health` |
+| `/api/v1/aqi/current` | GET | 200 OK | Ingests live atmospheric telemetry (US AQI, EAQI, PM2.5, PM10) |
+| `/api/v1/auth/login` | POST | 200 OK | Authenticates user credentials, returns JWT token |
+| `/api/v1/ai/chat` | POST | 200 OK | Gemini 2.5 grounded air quality response |
+| `/api/v1/routines/generate` | POST | 200 OK | Synthesizes 5-section daily schedule based on AQI |
+| `/api/v1/indoor-air/room-advice`| POST | 200 OK | Computes room-specific CADR and purifier guidance |
+| `/api/v1/impact/calculate-transport` | POST | 200 OK | Calculates CO2 and PM2.5 avoided by clean transit |
+| `/dashboard`, `/planner`, etc. | GET | 200 OK | React Router client-side SPA rendering via `/index.html` |
+| `/api/v1/undefined-endpoint` | GET | 404 NOT_FOUND | Standard masked JSON error contract |
 
 ---
 
-## 5. Security & Multi-Tenancy Invariant Checks
+## 6. Security Invariant Verification
 
-| Security Invariant | Verification Method | Result |
-| :--- | :--- | :--- |
-| **No API Key Exposure in Client** | Inspected all `client/dist/assets/*.js` chunks for secret keys | **VERIFIED (0 secrets leaked)** |
-| **Brute-Force Account Lockout** | `auth.test.ts` executes 5 consecutive failed logins -> Returns 423 Locked | **VERIFIED** |
-| **Multi-Tenant User Isolation** | `firebaseRules.test.ts` verifies User B cannot mutate User A records | **VERIFIED** |
-| **Masked Production Errors** | `security.test.ts` triggers JSON malformation -> Returns masked 400 | **VERIFIED** |
-| **Input Sanitization & Injection Defense** | XSS and SQL injection payloads filtered in route middlewares | **VERIFIED** |
-| **Strict Token Revocation** | `revokeToken()` invalidates session across subsequent requests | **VERIFIED** |
-
----
-
-## 6. Conclusion & Deployment Readiness Sign-Off
-
-The BreatheWise AI project is **100% verified and fully prepared for single Vercel deployment**. 
-
-All 253 automated tests pass, the backend serverless adaptor functions seamlessly with path normalization, all 7 frontend services communicate via relative same-origin `/api/v1` routes, and the production build produces optimal, code-split assets.
-
-**Architectural Sign-Off:**  
-- Lead Cloud Architect & DevOps Auditor  
-- Virtual Prompt Wars Challenge 6 Submission Audit
+- [x] **No Private Keys in Client Bundle:** Inspected all `client/dist/assets/*.js` files for API keys and service account secrets. Zero secrets found.
+- [x] **Brute-Force Lockout Active:** 5 failed logins lock the target account for 15 minutes (verified in `auth.test.ts`).
+- [x] **Masked Error Responses:** Internal error messages and stack traces are suppressed in production mode (verified in `security.test.ts`).
+- [x] **Multi-Tenancy Isolation:** Firestore rules enforce user-level data segregation (verified in `firebaseRules.test.ts`).
+- [x] **Same-Origin Relative API:** All client services use relative `/api/v1` paths, eliminating CORS vulnerabilities and latency.
