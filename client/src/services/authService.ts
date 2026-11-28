@@ -6,6 +6,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import { auth, isLiveFirebaseConfigured } from '../config/firebase';
+import { API_BASE_URL } from '../config/api';
 
 export interface AuthUser {
   id: string;
@@ -71,7 +72,6 @@ export const DEMO_ACCOUNTS: Record<string, { user: AuthUser; password: string }>
   },
 };
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 const REGISTERED_USERS_KEY = 'breathewise_registered_users';
 
 export class AuthService {

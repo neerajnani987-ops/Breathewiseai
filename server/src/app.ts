@@ -59,6 +59,7 @@ const defaultAllowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
+  'http://localhost:5000',
   'https://breathewise.ai',
 ];
 
@@ -69,14 +70,16 @@ const configuredOrigins = process.env.ALLOWED_ORIGINS
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser requests (tools, testing, curl, mobile apps)
+      // Allow non-browser requests (tools, testing, curl, mobile apps, same-origin)
       if (!origin) return callback(null, true);
 
-      // Check against allowlist
+      // Check against allowlist or Vercel deployment domains
       if (
         process.env.NODE_ENV !== 'production' ||
         configuredOrigins.includes(origin) ||
-        configuredOrigins.includes('*')
+        configuredOrigins.includes('*') ||
+        origin.endsWith('.vercel.app') ||
+        origin.includes('localhost')
       ) {
         return callback(null, true);
       }
@@ -157,6 +160,10 @@ app.use('/api/v1', globalApiRateLimiter);
 // =========================================================================
 // 8. HEALTH & READINESS PROBE ENDPOINTS
 // =========================================================================
+app.get(['/api', '/api/v1'], (_req: Request, res: Response) => {
+  res.redirect(301, '/api/v1/health');
+});
+
 app.get('/api/v1/health', (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,
