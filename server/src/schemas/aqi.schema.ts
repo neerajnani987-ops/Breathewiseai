@@ -11,11 +11,11 @@ export const coordsQuerySchema = z.preprocess((obj: any) => {
   return obj;
 }, z.object({
   latitude: z.coerce
-    .number({ invalid_type_error: 'Latitude must be a valid numeric coordinate.' })
+    .number({ message: 'Latitude must be a valid numeric coordinate.' })
     .min(-90, 'Latitude must be between -90 and 90.')
     .max(90, 'Latitude must be between -90 and 90.'),
   longitude: z.coerce
-    .number({ invalid_type_error: 'Longitude must be a valid numeric coordinate.' })
+    .number({ message: 'Longitude must be a valid numeric coordinate.' })
     .min(-180, 'Longitude must be between -180 and 180.')
     .max(180, 'Longitude must be between -180 and 180.'),
   city: z.string().optional(),

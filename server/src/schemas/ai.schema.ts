@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const chatRequestSchema = z.object({
   message: z
-    .string({ required_error: 'A message prompt is required.' })
+    .string({ message: 'A message prompt is required.' })
     .min(1, 'Message cannot be empty.')
     .max(2000, 'Message is too long (maximum 2000 characters).'),
   location: z.object({

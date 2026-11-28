@@ -17,7 +17,7 @@ export type JoinHouseholdRequest = z.infer<typeof joinHouseholdSchema>;
 
 export const updateMemberRoleSchema = z.object({
   newRole: z.enum(['admin', 'member'], {
-    errorMap: () => ({ message: 'Role must be either "admin" or "member".' }),
+    message: 'Role must be either "admin" or "member".',
   }),
 });
 
