@@ -6,6 +6,7 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { VerifyEmailBanner } from '../components/common/VerifyEmailBanner';
+import { AuthService, DEMO_ACCOUNTS } from '../services/authService';
 
 // Mock contexts
 const mockLogin = vi.fn();
@@ -130,6 +131,26 @@ describe('BreatheWise AI - Security-First Authentication Suite', () => {
         expect(handleNavigate).toHaveBeenCalledWith('daily-planner');
       });
     });
+
+    it('displays friendly error message when login fails with invalid credentials', async () => {
+      mockLogin.mockRejectedValueOnce(
+        new Error('The email or password entered is incorrect. Please verify your credentials and try again.')
+      );
+
+      render(<LoginPage onNavigate={vi.fn()} />);
+
+      const emailInput = screen.getByLabelText(/Email Address/i);
+      const passwordInput = screen.getByLabelText(/^Password/i);
+      const submitButton = screen.getByRole('button', { name: /Sign In to BreatheWise/i });
+
+      fireEvent.change(emailInput, { target: { value: 'unknown@breathewise.ai' } });
+      fireEvent.change(passwordInput, { target: { value: 'WrongPass123!' } });
+      fireEvent.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/The email or password entered is incorrect/i)).toBeDefined();
+      });
+    });
   });
 
   // =========================================================================
@@ -213,6 +234,32 @@ describe('BreatheWise AI - Security-First Authentication Suite', () => {
         expect(handleNavigate).toHaveBeenCalledWith('dashboard');
       });
     });
+
+    it('displays error message when registration fails due to duplicate email', async () => {
+      mockRegister.mockRejectedValueOnce(
+        new Error('An account with this email address already exists. Please sign in or use another email.')
+      );
+
+      render(<RegisterPage onNavigate={vi.fn()} />);
+
+      const nameInput = screen.getByLabelText(/Full Name/i);
+      const emailInput = screen.getByLabelText(/Email Address/i);
+      const passwordInput = screen.getByLabelText(/^Password/i);
+      const confirmInput = screen.getByLabelText(/Confirm Password/i);
+      const termsCheckbox = screen.getByRole('checkbox');
+      const submitButton = screen.getByRole('button', { name: /Create Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Duplicate User' } });
+      fireEvent.change(emailInput, { target: { value: 'user@breathewise.ai' } });
+      fireEvent.change(passwordInput, { target: { value: 'BreatheSafe2026!' } });
+      fireEvent.change(confirmInput, { target: { value: 'BreatheSafe2026!' } });
+      fireEvent.click(termsCheckbox);
+      fireEvent.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByText(/An account with this email address already exists/i)).toBeDefined();
+      });
+    });
   });
 
   // =========================================================================
@@ -293,6 +340,53 @@ describe('BreatheWise AI - Security-First Authentication Suite', () => {
       await waitFor(() => {
         expect(mockVerifyEmail).toHaveBeenCalled();
       });
+    });
+  });
+
+  // =========================================================================
+  // 5. FIREBASE ERROR FORMATTING & VALIDATION UTILITIES
+  // =========================================================================
+  describe('5. Firebase Error Formatting, Email & Password Validation Utilities', () => {
+    it('correctly maps Firebase error codes to user-friendly messages', () => {
+      expect(AuthService.formatAuthError({ code: 'auth/email-already-in-use' }).message).toContain(
+        'already exists'
+      );
+      expect(AuthService.formatAuthError({ code: 'auth/invalid-email' }).message).toContain(
+        'valid email address'
+      );
+      expect(AuthService.formatAuthError({ code: 'auth/weak-password' }).message).toContain(
+        'Password is too weak'
+      );
+      expect(AuthService.formatAuthError({ code: 'auth/user-not-found' }).message).toContain(
+        'No account found'
+      );
+      expect(AuthService.formatAuthError({ code: 'auth/wrong-password' }).message).toContain(
+        'email or password entered is incorrect'
+      );
+      expect(AuthService.formatAuthError({ code: 'auth/network-request-failed' }).message).toContain(
+        'Network connection failure'
+      );
+    });
+
+    it('validates email syntax according to RFC pattern', () => {
+      expect(AuthService.isValidEmail('valid.user@breathewise.ai')).toBe(true);
+      expect(AuthService.isValidEmail('invalid-email')).toBe(false);
+      expect(AuthService.isValidEmail('')).toBe(false);
+    });
+
+    it('enforces secure password complexity rules', () => {
+      expect(AuthService.validatePassword('short').valid).toBe(false);
+      expect(AuthService.validatePassword('nocapitals123!').valid).toBe(false);
+      expect(AuthService.validatePassword('NOLOWERCASE123!').valid).toBe(false);
+      expect(AuthService.validatePassword('NoDigitsHere!#').valid).toBe(false);
+      expect(AuthService.validatePassword('NoSpecialSymbols123').valid).toBe(false);
+      expect(AuthService.validatePassword('BreatheSafe2026!#').valid).toBe(true);
+    });
+
+    it('preserves all three pre-seeded demo accounts', () => {
+      expect(DEMO_ACCOUNTS['user@breathewise.ai']).toBeDefined();
+      expect(DEMO_ACCOUNTS['family@breathewise.ai']).toBeDefined();
+      expect(DEMO_ACCOUNTS['admin@breathewise.ai']).toBeDefined();
     });
   });
 });

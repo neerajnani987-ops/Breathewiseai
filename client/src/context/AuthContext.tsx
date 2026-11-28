@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AuthUser, authService } from '../services/authService';
+import { AuthUser, authService, AuthService } from '../services/authService';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -100,6 +100,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const response = await authService.login(email, password, rememberMe);
       setUser(response.user);
       saveToken(response.token, rememberMe);
+    } catch (err: any) {
+      const formatted = AuthService.formatAuthError(err);
+      const normalized = new Error(formatted.message);
+      (normalized as any).code = formatted.code;
+      throw normalized;
     } finally {
       setIsLoading(false);
     }
@@ -111,6 +116,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const response = await authService.register(name, email, password);
       setUser(response.user);
       saveToken(response.token, false);
+    } catch (err: any) {
+      const formatted = AuthService.formatAuthError(err);
+      const normalized = new Error(formatted.message);
+      (normalized as any).code = formatted.code;
+      throw normalized;
     } finally {
       setIsLoading(false);
     }

@@ -74,6 +74,39 @@ function validateTokenString(token: string): { valid: boolean; errorCode?: strin
     };
   }
 
+  // Firebase ID Token (JWT standard 3-part structure: header.payload.signature)
+  const parts = clean.split('.');
+  if (parts.length === 3) {
+    try {
+      const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
+
+      if (payload.exp && payload.exp * 1000 < Date.now()) {
+        return {
+          valid: false,
+          errorCode: 'TOKEN_EXPIRED',
+          errorMessage: 'The provided authentication token has expired. Please sign in again.',
+        };
+      }
+
+      if (payload.iss && !payload.iss.includes('securetoken.google.com') && !payload.iss.includes('breathewise')) {
+        return {
+          valid: false,
+          errorCode: 'TOKEN_VERIFICATION_FAILED',
+          errorMessage: 'The supplied authentication token could not be verified.',
+        };
+      }
+
+      return { valid: true };
+    } catch {
+      return {
+        valid: false,
+        errorCode: 'TOKEN_VERIFICATION_FAILED',
+        errorMessage: 'The supplied authentication token could not be verified.',
+      };
+    }
+  }
+
   return { valid: true };
 }
 
@@ -85,6 +118,27 @@ function resolveUserFromToken(token: string): AuthenticatedUser {
 
   let role: UserRole = 'user';
   let isGuest = false;
+
+  // Handle Firebase ID Token (JWT)
+  const parts = clean.split('.');
+  if (parts.length === 3) {
+    try {
+      const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
+      const uid = payload.user_id || payload.sub || payload.uid || 'firebase_user';
+      const email = payload.email || `${uid}@breathewise.ai`;
+      role = payload.role === 'admin' || email.includes('admin') ? 'admin' : 'user';
+
+      return {
+        uid,
+        email,
+        isGuest: false,
+        role,
+      };
+    } catch {
+      // Fall through to standard token resolution
+    }
+  }
 
   if (clean === 'guest' || clean.startsWith('guest_')) {
     role = 'guest';

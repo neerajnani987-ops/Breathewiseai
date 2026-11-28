@@ -1,5 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { revokeToken } from '../middleware/auth.middleware.js';
+import { firestoreService } from './firestore.service.js';
 
 export interface UserAccount {
   id: string;
@@ -171,6 +172,18 @@ export class AuthService {
     this.users.set(normalizedEmail, user);
     this.usersById.set(userId, user);
 
+    // Persist user profile into Firestore collection (users/{userId})
+    await firestoreService.createUserProfile(userId, {
+      userId,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      emailVerified: user.emailVerified,
+      vulnerabilityGroup: user.vulnerabilityGroup,
+      ecoScore: user.ecoScore,
+      createdAt: user.createdAt,
+    });
+
     // Generate initial email verification token
     this.createEmailVerificationToken(userId);
 
@@ -211,6 +224,7 @@ export class AuthService {
     // Reset failed login counter on success
     this.loginAttempts.delete(normalizedEmail);
     user.lastLoginAt = new Date().toISOString();
+    await firestoreService.updateUserProfile(user.id, { lastLoginAt: user.lastLoginAt });
 
     const prefix = user.role === 'admin' ? 'admin' : user.id;
     const token = this.generateSecureToken(prefix);
@@ -311,6 +325,7 @@ export class AuthService {
     }
 
     user.emailVerified = true;
+    await firestoreService.updateUserProfile(user.id, { emailVerified: true });
     this.verificationTokens.delete(token);
 
     return { verified: true, email: user.email };

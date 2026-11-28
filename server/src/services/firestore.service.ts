@@ -281,7 +281,22 @@ export interface StoredLeaderboardEntry {
   updatedAt: string;
 }
 
+export interface StoredUserProfile {
+  userId: string;
+  name: string;
+  email: string;
+  role: 'user' | 'admin' | 'guest';
+  emailVerified: boolean;
+  vulnerabilityGroup?: string;
+  ecoScore: number;
+  photoURL?: string;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt?: string;
+}
+
 export class FirestoreService {
+  private userProfiles = new Map<string, StoredUserProfile>(); // userId -> profile
   private chatHistory = new Map<string, StoredChatMessage[]>();
   private userPreferences = new Map<string, StoredUserPreferences>();
   private savedRecommendations = new Map<string, StoredRecommendation[]>();
@@ -309,6 +324,101 @@ export class FirestoreService {
   private communityLeaderboard = new Map<string, StoredLeaderboardEntry>(); // userId -> entry
   // High-performance secondary index for O(1) user household lookup
   private userHouseholdIndex = new Map<string, string>(); // userId -> householdId
+
+  constructor() {
+    this.seedDefaultUserProfiles();
+  }
+
+  private seedDefaultUserProfiles(): void {
+    const defaultProfiles: StoredUserProfile[] = [
+      {
+        userId: 'user_sarah_chen',
+        name: 'Dr. Sarah Chen',
+        email: 'user@breathewise.ai',
+        role: 'user',
+        emailVerified: true,
+        vulnerabilityGroup: 'General Adult',
+        ecoScore: 680,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        userId: 'user_sharma_family',
+        name: 'The Sharma Family',
+        email: 'family@breathewise.ai',
+        role: 'user',
+        emailVerified: true,
+        vulnerabilityGroup: 'Asthmatic Child (High-Risk)',
+        ecoScore: 840,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        userId: 'admin_supervisor',
+        name: 'System Administrator',
+        email: 'admin@breathewise.ai',
+        role: 'admin',
+        emailVerified: true,
+        vulnerabilityGroup: 'General Adult',
+        ecoScore: 1250,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+
+    for (const p of defaultProfiles) {
+      this.userProfiles.set(p.userId, p);
+    }
+  }
+
+  // --- USER PROFILES (FIRESTORE users/{userId}) ---
+  public async createUserProfile(userId: string, data: Partial<StoredUserProfile>): Promise<StoredUserProfile> {
+    const profile: StoredUserProfile = {
+      userId,
+      name: data.name || 'Member',
+      email: (data.email || '').toLowerCase().trim(),
+      role: data.role || 'user',
+      emailVerified: data.emailVerified ?? false,
+      vulnerabilityGroup: data.vulnerabilityGroup || 'General Adult',
+      ecoScore: data.ecoScore ?? 100,
+      photoURL: data.photoURL,
+      createdAt: data.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastLoginAt: data.lastLoginAt,
+    };
+    this.userProfiles.set(userId, profile);
+    return profile;
+  }
+
+  public async getUserProfile(userId: string): Promise<StoredUserProfile | null> {
+    return this.userProfiles.get(userId) || null;
+  }
+
+  public async getUserProfileByEmail(email: string): Promise<StoredUserProfile | null> {
+    const normalized = email.toLowerCase().trim();
+    for (const profile of this.userProfiles.values()) {
+      if (profile.email === normalized) {
+        return profile;
+      }
+    }
+    return null;
+  }
+
+  public async updateUserProfile(userId: string, updates: Partial<StoredUserProfile>): Promise<StoredUserProfile | null> {
+    const existing = this.userProfiles.get(userId);
+    if (!existing) return null;
+    const updated: StoredUserProfile = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    this.userProfiles.set(userId, updated);
+    return updated;
+  }
+
+  public async deleteUserProfile(userId: string): Promise<boolean> {
+    return this.userProfiles.delete(userId);
+  }
 
   // --- CHAT HISTORY ---
   public async saveChatMessage(

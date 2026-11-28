@@ -2,6 +2,27 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
 import { clearRevokedTokens } from '../middleware/auth.middleware.js';
+import { firestoreService } from '../services/firestore.service.js';
+
+function createMockFirebaseIdToken(uid: string, email: string, role = 'user', expiresInSeconds = 3600): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({
+      iss: 'https://securetoken.google.com/breathewise-ai',
+      aud: 'breathewise-ai',
+      auth_time: Math.floor(Date.now() / 1000),
+      user_id: uid,
+      sub: uid,
+      email,
+      email_verified: true,
+      role,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
+    })
+  ).toString('base64url');
+  const signature = Buffer.from('mock_crypto_signature').toString('base64url');
+  return `${header}.${payload}.${signature}`;
+}
 
 describe('BreatheWise AI - Authentication & Session Security Suite', () => {
   beforeEach(() => {
@@ -76,6 +97,21 @@ describe('BreatheWise AI - Authentication & Session Security Suite', () => {
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('EMAIL_ALREADY_EXISTS');
     });
+
+    it('rejects registration with invalid email format', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'Invalid Email User',
+          email: 'notanemail',
+          password: 'BreatheSafe2026!',
+          termsAccepted: true,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
   });
 
   // =========================================================================
@@ -96,6 +132,57 @@ describe('BreatheWise AI - Authentication & Session Security Suite', () => {
       expect(res.body.data.user.email).toBe('user@breathewise.ai');
       expect(res.body.data.token).toBeDefined();
       expect(res.body.data.rememberMe).toBe(true);
+    });
+
+    it('ensures newly registered user can sign in afterward and retrieves profile from Firestore', async () => {
+      const uniqueEmail = `newly_registered_${Date.now()}@breathewise.ai`;
+      const pass = 'BreatheSafe2026!#';
+
+      // 1. Register new user
+      const regRes = await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'Ananya Roy',
+          email: uniqueEmail,
+          password: pass,
+          termsAccepted: true,
+        });
+
+      expect(regRes.status).toBe(201);
+      const registeredUser = regRes.body.data.user;
+
+      // 2. Sign in with the newly registered user credentials
+      const loginRes = await request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          email: uniqueEmail,
+          password: pass,
+        });
+
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.body.success).toBe(true);
+      expect(loginRes.body.data.user.email).toBe(uniqueEmail);
+      expect(loginRes.body.data.user.name).toBe('Ananya Roy');
+      expect(loginRes.body.data.token).toBeDefined();
+
+      // 3. Verify user profile was stored in Firestore
+      const firestoreProfile = await firestoreService.getUserProfile(registeredUser.id);
+      expect(firestoreProfile).toBeDefined();
+      expect(firestoreProfile?.email).toBe(uniqueEmail);
+      expect(firestoreProfile?.name).toBe('Ananya Roy');
+    });
+
+    it('rejects login for non-existent email address with 401 INVALID_CREDENTIALS', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          email: 'nonexistent_user_999@breathewise.ai',
+          password: 'BreatheSafe2026!',
+        });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
     });
 
     it('rejects invalid password with 401 Unauthorized', async () => {
@@ -278,6 +365,48 @@ describe('BreatheWise AI - Authentication & Session Security Suite', () => {
 
       expect(verifyRes.status).toBe(200);
       expect(verifyRes.body.data.verified).toBe(true);
+    });
+  });
+
+  // =========================================================================
+  // 6. FIREBASE ID TOKEN VALIDATION & CROSS-USER AUTHORIZATION
+  // =========================================================================
+  describe('6. Firebase ID Token Verification & Cross-User Authorization Guard', () => {
+    it('validates a standard Firebase ID token (JWT) on protected endpoints', async () => {
+      const fbToken = createMockFirebaseIdToken('firebase_uid_123', 'firebase_user@breathewise.ai', 'user');
+
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${fbToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user).toBeDefined();
+    });
+
+    it('rejects an expired Firebase ID token with 401 TOKEN_EXPIRED', async () => {
+      const expiredFbToken = createMockFirebaseIdToken('firebase_uid_expired', 'expired@breathewise.ai', 'user', -120);
+
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${expiredFbToken}`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('TOKEN_EXPIRED');
+    });
+
+    it('enforces authorization guard to prevent user A from accessing user B data', async () => {
+      const tokenUserA = createMockFirebaseIdToken('user_alice_456', 'alice@breathewise.ai', 'user');
+
+      // Alice attempts to access Bob's chat history -> 403 FORBIDDEN
+      const res = await request(app)
+        .get('/api/v1/ai/history/user_bob_789')
+        .set('Authorization', `Bearer ${tokenUserA}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
     });
   });
 });

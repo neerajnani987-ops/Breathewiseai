@@ -43,8 +43,18 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 1. USER PREFERENCES, ROUTINES & INDOOR SETTINGS (STRICT DATA ISOLATION)
+    // 1. USER ACCOUNTS, PROFILES & PREFERENCES (STRICT DATA ISOLATION)
     // =========================================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isUser(userId) || request.auth.token.role == 'admin');
+      allow create: if isAuthenticated() && isUser(userId) &&
+        isValidString(request.resource.data.name, 2, 80) &&
+        isValidString(request.resource.data.email, 5, 120);
+      allow update: if isAuthenticated() && (isUser(userId) || request.auth.token.role == 'admin') &&
+        isValidString(request.resource.data.name, 2, 80);
+      allow delete: if isAuthenticated() && (isUser(userId) || request.auth.token.role == 'admin');
+    }
 
     match /userPreferences/{userId} {
       allow read, write: if isUser(userId);
